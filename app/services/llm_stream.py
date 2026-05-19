@@ -1,7 +1,6 @@
 #llm_stream.py — Générateur de tokens asynchrone pour le système RAG Télécom
 
 import os
-import re
 import json
 import time
 import logging
@@ -15,30 +14,13 @@ from app.models.schemas import SolrChunk, SSETokenMessage, SSEDoneMessage, SSEEr
 LLAMA_URL         = os.getenv("LLAMA_URL",         "http://localhost:8080/completion")
 LLAMA_HEALTH_URL  = os.getenv("LLAMA_HEALTH_URL",  "http://localhost:8080/health")
 TEMPERATURE       = float(os.getenv("TEMPERATURE",       "0.3"))
-N_PREDICT         = int(os.getenv("N_PREDICT",           "800"))
-N_PREDICT_REFORM  = int(os.getenv("N_PREDICT_REFORM",    "80"))
+N_PREDICT         = int(os.getenv("N_PREDICT",           "400"))
 LLAMA_TIMEOUT     = float(os.getenv("LLAMA_TIMEOUT",     "500.0"))
-CONTEXT_MAX_CHARS = int(os.getenv("CONTEXT_MAX_CHARS",   "12000"))
+CONTEXT_MAX_CHARS = int(os.getenv("CONTEXT_MAX_CHARS",   "15000"))
 
 STOP_TOKENS = ["<|im_end|>", "<|im_start|>"]
 
 logger = logging.getLogger(__name__)
-
-# Nettoyage 
-#maintenant on va pas l'utiliser dans la réponse final mais on va le laisser peut etre on va l'utiliser si le modele hallucine
-def clean_answer(answer: str) -> str:
-    answer = re.sub(r"\[\d+\]", "", answer)
-    answer = re.sub(r"\s+", " ", answer)
-
-    stop_words = [
-        "Cordialement", "Note", "Sources",
-        "Dans le contexte", "Si vous avez besoin", "En résumé"
-    ]
-    for w in stop_words:
-        answer = answer.split(w)[0]
-
-    return answer.strip()
-
 
 # Prompts — format ChatML Qwen2.5
 def _build_answer_prompt(question: str, context: str) -> str:
@@ -50,7 +32,7 @@ def _build_answer_prompt(question: str, context: str) -> str:
         "- Tu peux reformuler, résumer ou combiner plusieurs parties du contexte.\n"
         "- Si l'information est partielle ou implicite, déduis une réponse raisonnable SANS inventer.\n"
         "- Ne jamais ajouter d'informations externes.\n"
-        "- Réponse courte, claire et technique.\n\n"
+        "- Réponse complète et structurée — cite tous les éléments pertinents du contexte.\n\n"
         "IMPORTANT :\n"
         "- Si une réponse partielle existe → réponds avec ce qui est disponible.\n"
         "- Réponds 'Information non trouvée dans le contexte.' UNIQUEMENT si aucune information utile n'est présente."
@@ -69,19 +51,12 @@ def _build_answer_prompt(question: str, context: str) -> str:
     )
 
 
-# Reformulation — peut etre utilisé en traduisant la requete du dialect au fr 
-async def reformulate_query(query: str) -> str:
-    # maintenant vide
-    return query.lower()
-
-
 # Générateur de streaming
 async def stream_answer(question: str, chunks: List[SolrChunk]) -> AsyncGenerator[dict, None]:
     """
     Séquence de yield :
       {"type": "token",       "data": "Bonjour"}        × N
       {"type": "done",        "total_tokens": 87, ...}
-      {"type": "full_answer", "data": "<réponse nettoyée>"}
     """
     context = build_context(chunks)
     context = context[:CONTEXT_MAX_CHARS]    
@@ -155,8 +130,6 @@ async def stream_answer(question: str, chunks: List[SolrChunk]) -> AsyncGenerato
                             tokens_per_sec=tokens_per_sec,
                         ).model_dump()
 
-                        # Réponse final (peut etre nettoyée) 
-                        yield {"type": "full_answer", "data": full_response}
                         return
 
     except httpx.ConnectError:

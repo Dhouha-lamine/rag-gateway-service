@@ -15,14 +15,10 @@ class AskRequest(BaseModel):
         description="La question posée par l'utilisateur en langage naturel"
     )
     top_k: int = Field(
-        default=1,
+        default=3,
         ge=1,                         # Minimum 1 chunk
         le=10,                        # Maximum 10 chunks
         description="Nombre de chunks Solr à récupérer"
-    )
-    reformulate: bool = Field(
-        default=False,                # Désactivé par défaut
-        description="Activer la reformulation LLM de la question avant Solr"
     )
 
 
@@ -50,33 +46,6 @@ class SolrChunk(BaseModel):
     chunk_text: str = Field(
         description="Contenu textuel brut du chunk, affiché dans le Side-Drawer"
     )
-
-
-
-#SORTIE CLASSIQUE — réponse json complète renvoyée par POST /ask en mode non-streaming.
-#Utilisé pour les tests Postman/curl avant d'implémenter le streaming.
-class AskResponse(BaseModel):
-    question_originale: str = Field(
-        description="La question telle que posée par l'utilisateur"
-    )
-    question_reformulee: str = Field(
-        description="La question après reformulation (identique si reformulate=False)"
-    )
-    reponse: str = Field(
-        description="La réponse générée par le modele basée sur le contexte Solr"
-    )
-    sources: List[SolrChunk] = Field(
-        description="Liste des chunks utilisés pour générer la réponse"
-    )
-    latence_solr_ms: Optional[int] = Field(
-        default=None,
-        description="Temps de recherche Solr en millisecondes"
-    )
-    ttft_ms: Optional[int] = Field(
-        default=None,
-        description="Time To First Token en millisecondes"
-    )
-
 
 #SORTIE STREAMING — messages SSE envoyés token par token
 class SSESourcesMessage(BaseModel):
@@ -133,5 +102,5 @@ class HealthResponse(BaseModel):
     status: str = Field(description="'ok' si tout fonctionne, 'degraded' sinon")
     solr: str = Field(description="'online' ou 'offline'")
     llama_server: str = Field(description="'online' ou 'offline'")
-    modele: str = Field(default="Qwen2.5-14B-Instruct-Q5_K_M")
+    modele: str = Field(default="Qwen2.5-7B-Instruct-Q4_K_M")
     corpus: str = Field(default="22 PDFs télécom — 307 chunks indexés")

@@ -8,7 +8,7 @@ from fastapi.responses import StreamingResponse
 from app.models.schemas import AskRequest, HealthResponse , SSESourcesMessage, SSEErrorMessage
 from app.services.solr_client import search_chunks, ping as solr_ping
 from app.services.solr_client import SolrConnectionError, SolrQueryError, SolrEmptyResultError
-from app.services.llm_stream  import stream_answer, reformulate_query, ping as llama_ping
+from app.services.llm_stream  import stream_answer, ping as llama_ping
 
 logger = logging.getLogger(__name__)
 
@@ -28,12 +28,7 @@ async def ask(request: AskRequest):
     async def event_generator():
         #Générateur interne — produit le flux SSE complet pour une requête.
 
-        # Reformulation (si on a opté la solution de traduction)
-        if request.reformulate:
-            logger.info(f"[Route /ask] Reformulation activée pour : '{request.question[:60]}'")
-            question_finale = await reformulate_query(request.question)
-        else:
-            question_finale = request.question
+        question_finale = request.question
 
         # Étape 1 : Recherche Solr 
         try:
